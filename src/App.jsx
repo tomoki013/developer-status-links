@@ -838,28 +838,47 @@ export default function App() {
   }, [filters]);
 
   const categories = useMemo(() => ["All", ...new Set(services.map((service) => service.category))].sort(), []);
+
   const activeFilter = useMemo(
-    () => filters.find((filter) => activeView === `custom:${filter.id}`) || null,
+    () => filters.find((f) => activeView === `custom:${f.id}`) || null,
     [filters, activeView]
   );
   const shouldManageCustomFilter = Boolean(activeFilter) && manageMode;
 
   const visibleServices = useMemo(() => {
-    return services.filter((service) => {
-      const matchesQuery = serviceMatchesQuery(service, query.trim());
-      const matchesCategory = category === "All" || service.category === category;
-      const matchesCritical = activeView !== "critical" || service.rank <= 12;
-      const matchesCustom =
-        !activeFilter || shouldManageCustomFilter || activeFilter.serviceNames.includes(service.name);
-      return matchesQuery && matchesCategory && matchesCritical && matchesCustom;
-    });
-  }, [activeFilter, activeView, category, query, shouldManageCustomFilter]);
+    // 1. Determine base services based on mode
+    let baseServices = [];
+    const isCustomView = activeView.startsWith("custom:");
 
-  const topServices = useMemo(() => {
-    const base = services.slice(0, 12);
-    if (!activeFilter || shouldManageCustomFilter) return base.slice(0, 8);
-    return base.filter((s) => activeFilter.serviceNames.includes(s.name)).slice(0, 8);
-  }, [activeFilter, shouldManageCustomFilter]);
+    if (isCustomView) {
+      if (!activeFilter) {
+        // ID mismatch or deleted filter: show nothing
+        baseServices = [];
+      } else if (manageMode) {
+        // Edit mode: show all to allow picking
+        baseServices = services;
+      } else {
+        // View mode: strict DB mapping + PRESERVE ORDER
+        // Map from LocalStorage names to service objects, preserving the user's order
+        baseServices = activeFilter.serviceNames
+          .map((name) => services.find((s) => s.name === name))
+          .filter((s) => s !== undefined);
+      }
+    } else if (activeView === "critical") {
+      baseServices = services.filter((s) => s.rank <= 12);
+    } else {
+      // "All" view
+      baseServices = services;
+    }
+
+    // 2. Apply global search/category filters
+    const trimmedQuery = query.trim().toLowerCase();
+    return baseServices.filter((service) => {
+      const matchesQuery = !trimmedQuery || serviceMatchesQuery(service, trimmedQuery);
+      const matchesCategory = category === "All" || service.category === category;
+      return matchesQuery && matchesCategory;
+    });
+  }, [activeFilter, activeView, manageMode, query, category]);
 
   const selectedServiceNames = useMemo(() => new Set(activeFilter?.serviceNames || []), [activeFilter]);
   const markdownTitle = activeFilter ? `${activeFilter.name} Status Links` : "Developer Status Links";
@@ -948,37 +967,48 @@ export default function App() {
             </div>
 
             <div className="rounded-[1.75rem] border border-slate-900 bg-slate-950 p-5 text-white shadow-2xl">
-              <div className="mb-4 flex items-center justify-between gap-4">
-                <p className="text-sm font-bold text-slate-300">
-                  {activeFilter && !shouldManageCustomFilter
-                    ? `Favorites in ${activeFilter.name}`
-                    : "First places to check"}
-                </p>
-                <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-black text-slate-300">
-                  {activeFilter && !shouldManageCustomFilter ? "Filtered" : "Top 12"}
-                </span>
-              </div>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {topServices.map((service) => (
-                  <a
-                    className="flex items-center justify-between rounded-2xl bg-white/10 px-3 py-3 text-sm font-bold transition hover:bg-white/15"
-                    href={service.url}
-                    key={service.url}
-                    rel="noreferrer"
-                    target="_blank"
-                  >
-                    <span className="truncate">
-                      {service.rank}. {service.name}
+              {activeFilter ? (
+                // Custom Filter Summary View
+                <div className="flex h-full flex-col justify-center">
+                  <div className="mb-2 flex items-center justify-between gap-4">
+                    <p className="text-sm font-bold text-slate-300">Active Custom Filter</p>
+                    <Icon className="h-5 w-5 text-violet-400" name="bookmark" />
+                  </div>
+                  <h3 className="text-2xl font-black text-white">{activeFilter.name}</h3>
+                  <p className="mt-2 text-sm text-slate-400">{activeFilter.serviceNames.length} saved services</p>
+                  {shouldManageCustomFilter && (
+                    <p className="mt-4 rounded-xl bg-violet-500/20 px-3 py-2 text-xs font-bold text-violet-300">
+                      Currently in Edit Mode
+                    </p>
+                  )}
+                </div>
+              ) : (
+                // Default Global Top 12 View
+                <>
+                  <div className="mb-4 flex items-center justify-between gap-4">
+                    <p className="text-sm font-bold text-slate-300">First places to check</p>
+                    <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-black text-slate-300">
+                      Top 12
                     </span>
-                    <Icon className="h-4 w-4 shrink-0 text-slate-300" name="external" />
-                  </a>
-                ))}
-                {topServices.length === 0 && (
-                  <p className="col-span-2 py-4 text-center text-xs font-bold text-slate-500">
-                    No favorites in this filter yet.
-                  </p>
-                )}
-              </div>
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {services.slice(0, 8).map((service) => (
+                      <a
+                        className="flex items-center justify-between rounded-2xl bg-white/10 px-3 py-3 text-sm font-bold transition hover:bg-white/15"
+                        href={service.url}
+                        key={service.url}
+                        rel="noreferrer"
+                        target="_blank"
+                      >
+                        <span className="truncate">
+                          {service.rank}. {service.name}
+                        </span>
+                        <Icon className="h-4 w-4 shrink-0 text-slate-300" name="external" />
+                      </a>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </header>
@@ -1251,7 +1281,7 @@ export default function App() {
                   activeFilter={activeFilter}
                   isManageMode={shouldManageCustomFilter}
                   isSelected={selectedServiceNames.has(service.name)}
-                  key={service.url}
+                  key={`${service.rank}-${service.url}`}
                   onToggleService={handleToggleService}
                   service={service}
                 />
@@ -1260,8 +1290,16 @@ export default function App() {
 
             {visibleServices.length === 0 ? (
               <div className="rounded-[1.75rem] border border-dashed border-slate-300 bg-white/80 p-10 text-center shadow-sm">
-                <p className="text-lg font-black text-slate-950">No matching services</p>
-                <p className="mt-2 text-sm text-slate-600">Try changing the search term, category, or custom filter.</p>
+                <p className="text-lg font-black text-slate-950">
+                  {activeFilter && activeFilter.serviceNames.length === 0 && !manageMode
+                    ? "This filter is empty"
+                    : "No matching services"}
+                </p>
+                <p className="mt-2 text-sm text-slate-600">
+                  {activeFilter && activeFilter.serviceNames.length === 0 && !manageMode
+                    ? "Click 'Edit' in the sidebar to add services to this filter."
+                    : "Try changing the search term, category, or custom filter."}
+                </p>
               </div>
             ) : null}
           </div>
