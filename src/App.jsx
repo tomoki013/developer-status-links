@@ -621,6 +621,7 @@ const iconPaths = {
   copy: "M8 8h11a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z M4 16H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v1",
   external: "M14 3h7v7 M10 14 21 3 M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5",
   filter: "M22 3H2l8 9.46V19l4 2v-8.54L22 3Z",
+  edit: "M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7 M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z",
   plus: "M12 5v14 M5 12h14",
   search: "M21 21 16.65 16.65 M11 19a8 8 0 1 1 0-16 8 8 0 0 1 0 16Z",
   trash: "M3 6h18 M8 6V4h8v2 M6 6l1 16h10l1-16 M10 11v6 M14 11v6",
@@ -725,7 +726,7 @@ function toggleService(filters, filterId, serviceName) {
   });
 }
 
-function ServiceCard({ service, activeFilter, isSelected, onToggleService }) {
+function ServiceCard({ service, activeFilter, isSelected, onToggleService, isManageMode }) {
   const [isCopied, setIsCopied] = useState(false);
 
   const handleCopy = async () => {
@@ -741,11 +742,23 @@ function ServiceCard({ service, activeFilter, isSelected, onToggleService }) {
   const categoryClass = categoryStyles[service.category] || "bg-slate-100 text-slate-700 ring-slate-200";
 
   return (
-    <article className="group overflow-hidden rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-200/70">
+    <article
+      className={cx(
+        "group overflow-hidden rounded-3xl border p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-xl",
+        isManageMode && isSelected
+          ? "border-violet-500 bg-violet-50/30 shadow-violet-100"
+          : "border-slate-200 bg-white hover:shadow-slate-200/70"
+      )}
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <span className="grid h-8 min-w-8 place-items-center rounded-2xl bg-slate-950 px-2 text-xs font-black text-white">
+            <span
+              className={cx(
+                "grid h-8 min-w-8 place-items-center rounded-2xl px-2 text-xs font-black text-white transition",
+                isManageMode && isSelected ? "bg-violet-600" : "bg-slate-950"
+              )}
+            >
               {service.rank}
             </span>
             <h3 className="truncate text-lg font-black tracking-tight text-slate-950">{service.name}</h3>
@@ -769,12 +782,12 @@ function ServiceCard({ service, activeFilter, isSelected, onToggleService }) {
         ))}
       </div>
 
-      {activeFilter ? (
+      {activeFilter && isManageMode ? (
         <button
           className={cx(
             "mt-4 inline-flex w-full items-center justify-center gap-2 rounded-2xl px-3 py-2.5 text-sm font-black ring-1 transition",
             isSelected
-              ? "bg-slate-950 text-white ring-slate-950 hover:bg-slate-800"
+              ? "bg-violet-600 text-white ring-violet-600 hover:bg-violet-700"
               : "bg-white text-slate-700 ring-slate-200 hover:bg-slate-50"
           )}
           onClick={() => onToggleService(service.name)}
@@ -829,7 +842,7 @@ export default function App() {
     () => filters.find((filter) => activeView === `custom:${filter.id}`) || null,
     [filters, activeView]
   );
-  const shouldManageCustomFilter = Boolean(activeFilter) && (manageMode || activeFilter.serviceNames.length === 0);
+  const shouldManageCustomFilter = Boolean(activeFilter) && manageMode;
 
   const visibleServices = useMemo(() => {
     return services.filter((service) => {
@@ -841,6 +854,12 @@ export default function App() {
       return matchesQuery && matchesCategory && matchesCritical && matchesCustom;
     });
   }, [activeFilter, activeView, category, query, shouldManageCustomFilter]);
+
+  const topServices = useMemo(() => {
+    const base = services.slice(0, 12);
+    if (!activeFilter || shouldManageCustomFilter) return base.slice(0, 8);
+    return base.filter((s) => activeFilter.serviceNames.includes(s.name)).slice(0, 8);
+  }, [activeFilter, shouldManageCustomFilter]);
 
   const selectedServiceNames = useMemo(() => new Set(activeFilter?.serviceNames || []), [activeFilter]);
   const markdownTitle = activeFilter ? `${activeFilter.name} Status Links` : "Developer Status Links";
@@ -865,6 +884,8 @@ export default function App() {
       setActiveView(`custom:${createdFilter.id}`);
       setManageMode(true);
       setNewFilterName("");
+      setQuery("");
+      setCategory("All");
     }
   }
 
@@ -873,6 +894,8 @@ export default function App() {
     if (activeView === `custom:${filterId}`) {
       setActiveView("all");
       setManageMode(false);
+      setQuery("");
+      setCategory("All");
     }
   }
 
@@ -882,8 +905,14 @@ export default function App() {
   }
 
   function handleViewChange(view) {
-    setActiveView(view);
+    if (activeView === view) {
+      setActiveView("all");
+    } else {
+      setActiveView(view);
+    }
     setManageMode(false);
+    setQuery("");
+    setCategory("All");
   }
 
   return (
@@ -920,11 +949,17 @@ export default function App() {
 
             <div className="rounded-[1.75rem] border border-slate-900 bg-slate-950 p-5 text-white shadow-2xl">
               <div className="mb-4 flex items-center justify-between gap-4">
-                <p className="text-sm font-bold text-slate-300">First places to check</p>
-                <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-black text-slate-300">Top 12</span>
+                <p className="text-sm font-bold text-slate-300">
+                  {activeFilter && !shouldManageCustomFilter
+                    ? `Favorites in ${activeFilter.name}`
+                    : "First places to check"}
+                </p>
+                <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-black text-slate-300">
+                  {activeFilter && !shouldManageCustomFilter ? "Filtered" : "Top 12"}
+                </span>
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
-                {services.slice(0, 8).map((service) => (
+                {topServices.map((service) => (
                   <a
                     className="flex items-center justify-between rounded-2xl bg-white/10 px-3 py-3 text-sm font-bold transition hover:bg-white/15"
                     href={service.url}
@@ -938,6 +973,11 @@ export default function App() {
                     <Icon className="h-4 w-4 shrink-0 text-slate-300" name="external" />
                   </a>
                 ))}
+                {topServices.length === 0 && (
+                  <p className="col-span-2 py-4 text-center text-xs font-bold text-slate-500">
+                    No favorites in this filter yet.
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -1043,7 +1083,7 @@ export default function App() {
                   return (
                     <div
                       className={cx(
-                        "flex items-center gap-2 rounded-2xl p-1 ring-1 transition",
+                        "flex items-center gap-1 rounded-2xl p-1 ring-1 transition",
                         isActive ? "bg-slate-950 text-white ring-slate-950" : "bg-white text-slate-700 ring-slate-200"
                       )}
                       key={filter.id}
@@ -1064,6 +1104,16 @@ export default function App() {
                           {filter.serviceNames.length}
                         </span>
                       </button>
+                      {isActive && !manageMode && (
+                        <button
+                          aria-label={`Edit ${filter.name}`}
+                          className="rounded-xl p-2 text-white/70 transition hover:bg-white/10"
+                          onClick={() => setManageMode(true)}
+                          type="button"
+                        >
+                          <Icon className="h-4 w-4" name="edit" />
+                        </button>
+                      )}
                       <button
                         aria-label={`Delete ${filter.name}`}
                         className={cx(
@@ -1084,7 +1134,9 @@ export default function App() {
                 <div className="mt-4 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200">
                   <div className="flex items-center justify-between gap-3">
                     <div>
-                      <p className="text-sm font-black text-slate-950">Editing: {activeFilter.name}</p>
+                      <p className="text-sm font-black text-slate-950">
+                        {shouldManageCustomFilter ? "Editing" : "Filter active"}: {activeFilter.name}
+                      </p>
                       <p className="mt-1 text-xs text-slate-500">{activeFilter.serviceNames.length} services saved</p>
                     </div>
                     <button
@@ -1097,7 +1149,7 @@ export default function App() {
                       onClick={() => setManageMode((value) => !value)}
                       type="button"
                     >
-                      {shouldManageCustomFilter ? "Done" : "Manage"}
+                      {shouldManageCustomFilter ? "Done" : "Edit"}
                     </button>
                   </div>
                 </div>
@@ -1106,41 +1158,100 @@ export default function App() {
 
             <div className="rounded-[1.75rem] border border-slate-200 bg-white/90 p-5 shadow-sm backdrop-blur">
               <h2 className="text-sm font-black text-slate-950">Export</h2>
-              <p className="mt-2 text-sm leading-6 text-slate-600">
-                Copy the current display results as a Markdown link collection.
-              </p>
-              <button
-                className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-950 px-4 py-3 text-sm font-black text-white transition hover:bg-slate-800"
-                onClick={() => copyToClipboard(markdown)}
-                type="button"
-              >
-                <Icon className="h-4 w-4" name="copy" /> Copy Markdown
-              </button>
-              {copiedText ? <p className="mt-3 text-xs font-bold text-slate-500">{copiedText}</p> : null}
+              <p className="mt-2 text-sm leading-6 text-slate-600">Copy the current display results as a collection.</p>
+              <div className="mt-4 flex flex-col gap-2">
+                <button
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-950 px-4 py-3 text-sm font-black text-white transition hover:bg-slate-800"
+                  onClick={() => copyToClipboard(markdown)}
+                  type="button"
+                >
+                  <Icon className="h-4 w-4" name="copy" /> Copy as Markdown
+                </button>
+                <button
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-black text-slate-700 transition hover:bg-slate-50"
+                  onClick={() => copyToClipboard(JSON.stringify(visibleServices, null, 2))}
+                  type="button"
+                >
+                  <Icon className="h-4 w-4" name="copy" /> Copy as JSON
+                </button>
+              </div>
+              {copiedText ? (
+                <div className="mt-3 flex items-center gap-2 text-xs font-bold text-violet-600 animate-in fade-in zoom-in-95 duration-300">
+                  <Icon className="h-3 w-3" name="check" /> {copiedText}
+                </div>
+              ) : null}
             </div>
           </aside>
 
           <div>
-            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <h2 className="text-2xl font-black tracking-tight text-slate-950">
-                  {visibleServices.length} status pages
-                </h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  {activeFilter
-                    ? `${activeFilter.name}${shouldManageCustomFilter ? " · manage mode" : ""}`
-                    : "Sorted by common developer usage and outage impact"}
-                </p>
+            <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between rounded-[2rem] border border-slate-200 bg-white/50 p-4">
+              <div className="flex items-center gap-3">
+                <div
+                  className={cx(
+                    "flex h-10 w-10 items-center justify-center rounded-xl",
+                    activeFilter ? "bg-violet-600 text-white" : "bg-slate-950 text-white"
+                  )}
+                >
+                  <Icon className="h-5 w-5" name={activeFilter ? "bookmark" : "filter"} />
+                </div>
+                <div>
+                  <h2 className="text-xl font-black tracking-tight text-slate-950">
+                    {activeFilter
+                      ? activeFilter.name
+                      : activeView === "critical"
+                        ? "Critical Services"
+                        : "All Services"}
+                  </h2>
+                  <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                    {visibleServices.length} results matching current criteria
+                  </p>
+                </div>
               </div>
+
+              {(query || category !== "All") && (
+                <button
+                  className="inline-flex items-center gap-2 rounded-xl bg-slate-100 px-3 py-2 text-xs font-black text-slate-600 transition hover:bg-slate-200"
+                  onClick={() => {
+                    setQuery("");
+                    setCategory("All");
+                  }}
+                  type="button"
+                >
+                  <Icon className="h-3 w-3" name="x" /> Clear search/category
+                </button>
+              )}
             </div>
+
+            {shouldManageCustomFilter && (
+              <div className="mb-6 flex animate-in fade-in slide-in-from-top-4 duration-500 items-center justify-between gap-4 rounded-[2rem] border-2 border-dashed border-violet-200 bg-violet-50/50 p-6 backdrop-blur-sm">
+                <div className="flex items-center gap-4">
+                  <div className="flex h-12 w-12 animate-pulse items-center justify-center rounded-2xl bg-violet-600 text-white shadow-lg shadow-violet-200">
+                    <Icon className="h-6 w-6" name="edit" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-black text-violet-950">Editing "{activeFilter.name}"</h3>
+                    <p className="text-sm font-medium text-violet-700">
+                      Select services below to add or remove them from this filter.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  className="rounded-2xl bg-violet-600 px-6 py-3 text-sm font-black text-white shadow-lg shadow-violet-200 transition hover:bg-violet-700 hover:shadow-violet-300 active:scale-95"
+                  onClick={() => setManageMode(false)}
+                  type="button"
+                >
+                  Save & Done
+                </button>
+              </div>
+            )}
 
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {visibleServices.map((service) => (
                 <ServiceCard
                   activeFilter={activeFilter}
+                  isManageMode={shouldManageCustomFilter}
                   isSelected={selectedServiceNames.has(service.name)}
                   key={service.url}
-                  onCopy={copyToClipboard}
                   onToggleService={handleToggleService}
                   service={service}
                 />
