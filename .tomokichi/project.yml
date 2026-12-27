@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "project": {
+    "name": "developer-status-links",
+    "owner": "tomoki013",
+    "type": "web"
+  },
+  "repository": {
+    "default_branch": "main"
+  },
+  "checks": {
+    "required": [
+      "diff",
+      "test",
+      "lint",
+      "build"
+    ]
+  },
+  "maturity": "production",
+  "production": {
+    "enabled": true
+  },
+  "operations": {
+    "level": "small-production"
+  },
+  "mcp": {
+    "allowed": []
+  }
+}
