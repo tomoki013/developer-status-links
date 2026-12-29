@@ -14,16 +14,20 @@
       "test",
       "lint",
       "build"
-    ]
+    ],
+    "commands": {
+      "lint": "pnpm lint",
+      "build": "pnpm build",
+      "test": "node --test .github/ci/contract.mjs"
+    }
   },
-  "maturity": "production",
+  "mcp": {
+    "allowed": []
+  },
   "production": {
     "enabled": true
   },
   "operations": {
     "level": "small-production"
-  },
-  "mcp": {
-    "allowed": []
   }
 }
