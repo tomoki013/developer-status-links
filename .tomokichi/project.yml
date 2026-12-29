@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "project": {
+    "name": "developer-status-links",
+    "owner": "tomoki013",
+    "type": "web"
+  },
+  "repository": {
+    "default_branch": "main"
+  },
+  "checks": {
+    "required": [
+      "diff",
+      "test",
+      "lint",
+      "build"
+    ],
+    "commands": {
+      "lint": "pnpm lint",
+      "build": "pnpm build",
+      "test": "node --test .github/ci/contract.mjs"
+    }
+  },
+  "mcp": {
+    "allowed": []
+  },
+  "production": {
+    "enabled": true
+  },
+  "operations": {
+    "level": "small-production"
+  }
+}
